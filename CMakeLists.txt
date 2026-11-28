@@ -110,6 +110,8 @@ add_executable(${MAIN_EXECUTABLE_NAME}
     app/FtpLogSource.cpp
     app/HttpsEntry.cpp
     app/HttpsLogSource.cpp
+    app/VpnEntry.cpp
+    app/VpnLogSource.cpp
     app/Analyzer.cpp
     app/Statistics.cpp
     app/ConsoleBox.cpp

@@ -12,6 +12,7 @@
 #include "FtpLogSource.h"
 #include "HttpsLogSource.h"
 #include "SshLogSource.h"
+#include "VpnLogSource.h"
 #include "Statistics.h"
 
 SiemConsoleApp::SiemConsoleApp(std::ostream& out)
@@ -28,6 +29,7 @@ SiemConsoleApp::SiemConsoleApp(std::ostream& out)
     analyzer_.addSource(std::make_unique<DnsLogSource>("dns"));
     analyzer_.addSource(std::make_unique<FtpLogSource>("ftp"));
     analyzer_.addSource(std::make_unique<HttpsLogSource>("https"));
+    analyzer_.addSource(std::make_unique<VpnLogSource>("vpn"));
     registerCommands();
     whitelist_.load(out_);
     blacklist_.load(out_);

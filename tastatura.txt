@@ -66,6 +66,8 @@ load https assets/sample_https.log
 surse
 show 3 2
 show 5 3
+load vpn assets/sample_vpn.log
+show 6 4
 show dns 5
 load ssh assets/fisier_inexistent.log
 load xyz assets/sample_ssh.log
