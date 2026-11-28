@@ -10,6 +10,7 @@
 #include "Exceptions.h"
 #include "FirewallBlockAdvisor.h"
 #include "FirewallLogSource.h"
+#include "FtpLogSource.h"
 #include "SshLogSource.h"
 #include "Statistics.h"
 
@@ -25,6 +26,7 @@ SiemConsoleApp::SiemConsoleApp(std::ostream& out)
     analyzer_.addSource(std::make_unique<SshLogSource>("ssh"));
     analyzer_.addSource(std::make_unique<FirewallLogSource>("fw"));
     analyzer_.addSource(std::make_unique<DnsLogSource>("dns"));
+    analyzer_.addSource(std::make_unique<FtpLogSource>("ftp"));
     registerCommands();
     whitelist_.load(out_);
     blacklist_.load(out_);

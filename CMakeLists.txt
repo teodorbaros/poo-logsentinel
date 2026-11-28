@@ -105,6 +105,8 @@ add_executable(${MAIN_EXECUTABLE_NAME}
     app/SshLogSource.cpp
     app/FirewallLogSource.cpp
     app/DnsLogSource.cpp
+    app/FtpEntry.cpp
+    app/FtpLogSource.cpp
     app/Analyzer.cpp
     app/Statistics.cpp
     app/ConsoleBox.cpp

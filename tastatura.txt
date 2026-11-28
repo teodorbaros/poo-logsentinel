@@ -51,6 +51,8 @@ toate
 load ssh assets/sample_ssh.log
 load fw assets/sample_fw.log
 load dns assets/sample_dns.log
+load ftp assets/sample_ftp.log
+show ftp 3
 show dns 5
 load ssh assets/fisier_inexistent.log
 load xyz assets/sample_ssh.log
