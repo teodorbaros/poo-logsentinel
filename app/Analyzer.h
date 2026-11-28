@@ -38,7 +38,7 @@ public:
 
     friend void swap(Analyzer& a, Analyzer& b) noexcept;
 
-    void addSource(std::unique_ptr<LogSource> source);
+    void addSource(std::unique_ptr<LogSource> newSource);
     // arunca InvalidConfigError daca nu exista o sursa cu numele cerut (ex. "load xyz ...")
     LogSource& source(const std::string& name);
     const LogSource& source(const std::string& name) const;

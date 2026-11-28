@@ -161,6 +161,14 @@ target_link_libraries(${MAIN_EXECUTABLE_NAME} PRIVATE
     nlohmann_json::nlohmann_json
 )
 
+# FTXUI is compiled (CLI11 and json are header-only): with ASan it needs the same sanitizer flags as our code,
+# MSVC refuses to link instrumented and uninstrumented objects together (LNK2038 annotate_*)
+if(USE_ASAN)
+    foreach(FTXUI_TARGET IN ITEMS screen dom component)
+        set_custom_stdlib_and_sanitizers(${FTXUI_TARGET} true)
+    endforeach()
+endif()
+
 # target_link_directories(${MAIN_EXECUTABLE_NAME} PRIVATE ${<SomeLib>_BINARY_DIR}/lib)
 # target_link_libraries(${MAIN_EXECUTABLE_NAME} <SomeLib>)
 
@@ -170,6 +178,20 @@ target_link_libraries(${MAIN_EXECUTABLE_NAME} PRIVATE
 # DESTINATION_DIR is set as "bin" in cmake/Options.cmake
 install(TARGETS ${MAIN_EXECUTABLE_NAME} DESTINATION ${DESTINATION_DIR})
 install(TARGETS ${MAIN_LIBRARY_NAME} ARCHIVE DESTINATION lib)
+
+# with BUILD_SHARED_LIBS=ON, FTXUI is a .dll/.dylib/.so: ship it next to the executable and look for it there
+if(BUILD_SHARED_LIBS)
+    install(TARGETS screen dom component
+        RUNTIME DESTINATION ${DESTINATION_DIR}
+        LIBRARY DESTINATION ${DESTINATION_DIR}
+        ARCHIVE DESTINATION lib
+    )
+    if(APPLE)
+        set_target_properties(${MAIN_EXECUTABLE_NAME} PROPERTIES INSTALL_RPATH "@executable_path")
+    elseif(UNIX)
+        set_target_properties(${MAIN_EXECUTABLE_NAME} PROPERTIES INSTALL_RPATH "$ORIGIN")
+    endif()
+endif()
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/
     DESTINATION include
     FILES_MATCHING

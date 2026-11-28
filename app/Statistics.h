@@ -35,7 +35,6 @@ public:
     explicit Statistics(const Analyzer& analyzer);
 
     const std::vector<std::pair<std::string, int>>& getTopIps() const { return topIps_; }
-    const std::vector<int>& getEventsPerMinute() const { return eventsPerMinute_; }
 
     friend std::ostream& operator<<(std::ostream& os, const Statistics& stats);
 };

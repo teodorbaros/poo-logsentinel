@@ -69,6 +69,11 @@ std::ostream& operator<<(std::ostream& os, const Statistics& stats) {
     }
     os << std::fixed << std::setprecision(2) << "Medie/IP: " << stats.meanEventsPerIp_
        << ", deviatie standard: " << stats.stdDevEventsPerIp_ << "\n";
+    if (!stats.eventsPerMinute_.empty()) {
+        const int busiest = *std::max_element(stats.eventsPerMinute_.begin(), stats.eventsPerMinute_.end());
+        os << "Activitate: " << stats.eventsPerMinute_.size() << " minute cu evenimente, maximum " << busiest
+           << " evenimente intr-un minut\n";
+    }
     if (!stats.anomalies_.empty()) {
         os << "Anomalii statistice (z-score > " << Statistics::kAnomalyZScore << "):\n";
         for (const IpAnomaly& anomaly : stats.anomalies_) {

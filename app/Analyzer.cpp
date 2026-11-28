@@ -38,10 +38,10 @@ void swap(Analyzer& a, Analyzer& b) noexcept {
     swap(a.blacklistAlerts_, b.blacklistAlerts_);
 }
 
-void Analyzer::addSource(std::unique_ptr<LogSource> source) { sources_.push_back(std::move(source)); }
+void Analyzer::addSource(std::unique_ptr<LogSource> newSource) { sources_.push_back(std::move(newSource)); }
 
 LogSource& Analyzer::source(const std::string& name) {
-    for (auto& src : sources_) {
+    for (const auto& src : sources_) {
         if (src->getName() == name) {
             return *src;
         }
