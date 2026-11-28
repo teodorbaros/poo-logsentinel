@@ -50,6 +50,12 @@ da
 toate
 load ssh assets/sample_ssh.log
 load fw assets/sample_fw.log
+load dns assets/sample_dns.log
+load ftp assets/sample_ftp.log
+show ftp 3
+show dns 5
+load ssh assets/fisier_inexistent.log
+load xyz assets/sample_ssh.log
 blacklist add 203.0.113.5 test escaladare
 blacklist add 203.0.113.17 test escaladare
 blacklist list
@@ -63,6 +69,8 @@ toate
 5
 198.51.100.23
 5
+10.94.211.80
+5
 999.1.1.1
 6
 7
@@ -72,5 +80,6 @@ blacklist remove 203.0.113.5
 blacklist remove 203.0.113.17
 blacklist remove 203.0.113.0/24
 blacklist remove 198.51.100.23
+blacklist remove 10.94.211.80
 whitelist remove 172.16.0.99
 0

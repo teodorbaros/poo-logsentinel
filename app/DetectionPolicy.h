@@ -1,7 +1,7 @@
-#ifndef DETECTION_POLICY_H
-#define DETECTION_POLICY_H
+#pragma once
 
 #include <iostream>
+
 class DetectionPolicy {
 private:
     static constexpr int kDefaultSshThreshold = 5;
@@ -9,62 +9,27 @@ private:
     static constexpr int kDefaultWindowSeconds = 60;
     static constexpr double kDefaultMinFailureRatio = 0.8;
 
-    int sshThreshold_;       
-    int portThreshold_;    
-    int windowSeconds_; 
-    double minFailureRatio_; 
+    int sshThreshold_;
+    int portThreshold_;
+    int windowSeconds_;
+    double minFailureRatio_;
+
+    bool isValid() const;
 
 public:
-    DetectionPolicy()
-        : sshThreshold_(kDefaultSshThreshold),
-          portThreshold_(kDefaultPortThreshold),
-          windowSeconds_(kDefaultWindowSeconds),
-          minFailureRatio_(kDefaultMinFailureRatio) {}
+    DetectionPolicy();
+    // Arunca InvalidConfigError daca pragurile sunt imposibile, deci nu exista niciodata o politica invalida.
+    DetectionPolicy(int sshThreshold, int portThreshold, int windowSeconds, double minFailureRatio);
 
-    DetectionPolicy(int sshThreshold, int portThreshold, int windowSeconds, double minFailureRatio)
-        : sshThreshold_(sshThreshold),
-          portThreshold_(portThreshold),
-          windowSeconds_(windowSeconds),
-          minFailureRatio_(minFailureRatio) {}
-
-    bool isValid() const {
-        return sshThreshold_ > 0 && portThreshold_ > 0 && windowSeconds_ > 0 && minFailureRatio_ > 0.0 &&
-               minFailureRatio_ <= 1.0;
-    }
-    bool isBruteForce(int failedAttempts, int totalAttempts) const {
-        return totalAttempts > 0 && failedAttempts >= sshThreshold_ &&
-               static_cast<double>(failedAttempts) / totalAttempts >= minFailureRatio_;
-    }
-
+    bool isBruteForce(int failedAttempts, int totalAttempts) const;
     bool isPortScan(int distinctPorts) const { return distinctPorts >= portThreshold_; }
-
     bool isOutsideWindow(int secondsElapsed) const { return secondsElapsed > windowSeconds_; }
 
-    void printChangesFrom(std::ostream& os, const DetectionPolicy& old) const {
-        bool changed = false;
-        if (sshThreshold_ != old.sshThreshold_ || minFailureRatio_ != old.minFailureRatio_) {
-            os << "  brute-force SSH: " << old.sshThreshold_ << " -> " << sshThreshold_ << " parole gresite, rata minima "
-               << old.minFailureRatio_ << " -> " << minFailureRatio_ << "\n";
-            changed = true;
-        }
-        if (portThreshold_ != old.portThreshold_) {
-            os << "  port scan: " << old.portThreshold_ << " -> " << portThreshold_ << " porturi diferite\n";
-            changed = true;
-        }
-        if (windowSeconds_ != old.windowSeconds_) {
-            os << "  fereastra de timp: " << old.windowSeconds_ << " -> " << windowSeconds_ << " secunde\n";
-            changed = true;
-        }
-        if (!changed) {
-            os << "  (aceleasi valori ca inainte)\n";
-        }
-    }
+    int getSshThreshold() const { return sshThreshold_; }
+    int getPortThreshold() const { return portThreshold_; }
+    int getWindowSeconds() const { return windowSeconds_; }
+    double getMinFailureRatio() const { return minFailureRatio_; }
 
-    friend std::ostream& operator<<(std::ostream& os, const DetectionPolicy& policy) {
-        return os << "brute-force SSH de la " << policy.sshThreshold_ << " parole gresite (rata >= "
-                  << policy.minFailureRatio_ << "), port scan de la " << policy.portThreshold_ << " porturi, in "
-                  << policy.windowSeconds_ << " s";
-    }
+    void printChangesFrom(std::ostream& os, const DetectionPolicy& old) const;
+    friend std::ostream& operator<<(std::ostream& os, const DetectionPolicy& policy);
 };
-
-#endif

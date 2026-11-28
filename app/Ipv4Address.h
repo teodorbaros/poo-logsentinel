@@ -1,5 +1,4 @@
-#ifndef IPV4_ADDRESS_H
-#define IPV4_ADDRESS_H
+#pragma once
 
 #include <cstdint>
 #include <iostream>
@@ -13,59 +12,18 @@ private:
     std::uint32_t value_;
     bool valid_;
 
-    void parse() {
-        std::uint32_t octet = 0;
-        int digits = 0;
-        int dots = 0;
-        for (const char c : text_) {
-            if (c == '.') {
-                if (digits == 0) {
-                    return;
-                }
-                value_ = (value_ << 8) | octet;
-                dots++;
-                octet = 0;
-                digits = 0;
-            } else if (c >= '0' && c <= '9') {
-                octet = octet * 10 + static_cast<std::uint32_t>(c - '0');
-                digits++;
-                if (digits > 3 || octet > kMaxOctet) {
-                    return;
-                }
-            } else {
-                return;
-            }
-        }
-        if (dots == 3 && digits > 0) {
-            value_ = (value_ << 8) | octet;
-            valid_ = true;
-        }
-    }
+    void parse();
 
 public:
-    explicit Ipv4Address(const std::string& text) : text_(text), value_(0), valid_(false) { parse(); }
+    explicit Ipv4Address(const std::string& text);
 
     bool isValid() const { return valid_; }
     std::uint32_t toNumber() const { return value_; }
     const std::string& toString() const { return text_; }
 
     bool sameAs(const Ipv4Address& other) const { return valid_ && other.valid_ && value_ == other.value_; }
+    bool isPrivate() const;
+    static std::string numberToText(std::uint32_t number);
 
-    bool isPrivate() const {
-        if (!valid_) {
-            return false;
-        }
-        const std::uint32_t first = value_ >> 24;
-        const std::uint32_t second = (value_ >> 16) & kMaxOctet;
-        return first == 10 || first == 127 || (first == 172 && second >= 16 && second <= 31) ||
-               (first == 192 && second == 168);
-    }
-    static std::string numberToText(std::uint32_t number) {
-        return std::to_string((number >> 24) & kMaxOctet) + "." + std::to_string((number >> 16) & kMaxOctet) + "." +
-               std::to_string((number >> 8) & kMaxOctet) + "." + std::to_string(number & kMaxOctet);
-    }
-
-    friend std::ostream& operator<<(std::ostream& os, const Ipv4Address& ip) { return os << ip.text_; }
+    friend std::ostream& operator<<(std::ostream& os, const Ipv4Address& ip);
 };
-
-#endif
