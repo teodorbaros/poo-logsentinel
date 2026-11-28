@@ -1,0 +1,7 @@
+Oct 12 16 05 01 198.51.100.23 GET /index.html 200
+Oct 12 16 05 02 203.0.113.10 GET /admin 404
+Oct 12 16 05 03 203.0.113.10 GET /backup 404
+Oct 12 16 05 04 203.0.113.10 GET /config 403
+Oct 12 16 05 05 203.0.113.10 GET /phpmyadmin 404
+Oct 12 16 05 06 203.0.113.10 GET /secret 404
+Oct 12 16 05 10 192.0.2.88 GET /../../etc/passwd 403

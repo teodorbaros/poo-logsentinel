@@ -1,7 +1,6 @@
 #include "SiemConsoleApp.h"
 
 #include <algorithm>
-#include <fstream>
 #include <iomanip>
 #include <memory>
 #include <sstream>
@@ -11,6 +10,7 @@
 #include "FirewallBlockAdvisor.h"
 #include "FirewallLogSource.h"
 #include "FtpLogSource.h"
+#include "HttpsLogSource.h"
 #include "SshLogSource.h"
 #include "Statistics.h"
 
@@ -27,6 +27,7 @@ SiemConsoleApp::SiemConsoleApp(std::ostream& out)
     analyzer_.addSource(std::make_unique<FirewallLogSource>("fw"));
     analyzer_.addSource(std::make_unique<DnsLogSource>("dns"));
     analyzer_.addSource(std::make_unique<FtpLogSource>("ftp"));
+    analyzer_.addSource(std::make_unique<HttpsLogSource>("https"));
     registerCommands();
     whitelist_.load(out_);
     blacklist_.load(out_);
@@ -39,7 +40,8 @@ void SiemConsoleApp::registerCommands() {
         "  1 2\n"
         "  Oct 12 14 02 10 192.168.1.50 1\n"
         "  Oct 12 14 02 15 192.168.1.50 0\n"
-        "Liniile gresite (IP invalid, data imposibila) sunt numarate si sarite.");
+        "Liniile gresite (IP invalid, data imposibila) sunt numarate si sarite.\n"
+        "Pentru orice alta sursa (dns, ftp ...) foloseste 'ingest <sursa> <N>'.");
     commands_.emplace_back(2, "ingest-fw", "2 <N>, apoi N linii de firewall",
         "scrii pachete de firewall direct in consola",
         "Fiecare linie: luna zi ora minut secunda IP port protocol 1/0   (1 = blocat, 0 = permis)\n"
@@ -90,7 +92,7 @@ void SiemConsoleApp::registerCommands() {
         "  load ssh assets/sample_ssh.log\n"
         "  load fw assets/sample_fw.log\n"
         "  load dns assets/sample_dns.log\n"
-        "O inregistrare pe linie (formatele: help logs). Sursele disponibile le vezi cu 'status'.\n"
+        "O inregistrare pe linie (formatele: help logs). Sursa o dai prin nume sau prin numarul din 'surse'.\n"
         "Fisiere noi de test generezi cu: python3 tools/loggen/loggen.py");
     commands_.emplace_back(9, "help", "help [comanda | logs | liste | alerte | generator]", "explicatii si exemple",
         "  help            ce face aplicatia si lista comenzilor\n"
@@ -128,6 +130,19 @@ void SiemConsoleApp::registerCommands() {
         "  blacklist export block.sh             toate comenzile intr-un script, de citit si rulat\n"
         "  blacklist escalate                    propune blocarea unei retele intregi\n"
         "Aplicatia nu modifica firewall-ul singura: comenzile le rulezi tu. Mai multe: help liste");
+    commands_.emplace_back(14, "ingest", "ingest <sursa> <N>, apoi N linii", "scrii log-uri pentru orice sursa",
+        "La fel ca 1 si 2, dar pentru orice sursa incarcata (ssh, fw, dns, ftp ...).\n"
+        "Exemple:\n"
+        "  ingest dns 2\n"
+        "  Oct 12 16 06 01 10.94.211.80 qxvbkzrtmw.example NXDOMAIN\n"
+        "  Oct 12 16 06 03 10.94.211.80 update.example.com OK\n"
+        "  ingest ftp 1\n"
+        "  Oct 12 16 12 01 203.0.113.50 admin FAIL\n"
+        "Formatul fiecarei surse il vezi cu 'help logs'. Sursele disponibile: 'status'.");
+    commands_.emplace_back(15, "surse", "surse", "vezi sursele de log-uri, cu numarul fiecareia",
+        "Arata fiecare sursa cu numarul ei, cate inregistrari are si fisierul de exemplu din assets/.\n"
+        "Numarul merge oriunde merge numele:\n"
+        "  load 3 assets/sample_dns.log   show 3   ingest 3 2");
     commands_.emplace_back(0, "exit", "exit", "iesi din aplicatie",
         "Inchide aplicatia si afiseaza un rezumat. Listele raman salvate in fisiere.");
 
@@ -144,13 +159,17 @@ void SiemConsoleApp::registerCommands() {
         "  Oct 12 16 10 02 10.94.211.80 update.example.com OK\n"
         "  luna, zi, ora, minut, secunda, IP-ul care intreaba, domeniul, apoi OK sau NXDOMAIN\n"
         "\n"
+        "O autentificare FTP pe linie:\n"
+        "  Oct 12 16 12 01 203.0.113.50 admin FAIL\n"
+        "  luna, zi, ora, minut, secunda, IP, utilizatorul, apoi OK sau FAIL\n"
+        "\n"
         "Fiecare fisier din assets/ e un exemplu complet pentru sursa lui.\n"
         "Liniile gresite (IP invalid, data imposibila, port peste 65535) sunt numarate si sarite.\n"
         "\n"
         "De unde le iei:\n"
         "  load <sursa> <fisier>         dintr-un fisier (ex: load ssh assets/sample_ssh.log)\n"
         "  local ssh 30                  log-urile reale ale calculatorului (Linux / Windows)\n"
-        "  1 <N> / 2 <N>                 le scrii direct in consola (SSH / firewall)\n"
+        "  ingest <sursa> <N>            le scrii direct in consola (1 <N> / 2 <N> pentru SSH / firewall)\n"
         "  python3 tools/loggen/loggen.py   generezi fisiere de test (detalii: help generator)");
     helpTopics_.emplace_back("liste", "whitelist, blacklist si blocarea retelelor",
         "whitelist = IP-uri de incredere. La 'scan' sunt sarite, deci nu dau alerte si nu sunt\n"
@@ -216,6 +235,14 @@ std::string SiemConsoleApp::restOfLine(std::istream& in) {
     std::string rest;
     std::getline(in, rest);
     return rest;
+}
+
+void SiemConsoleApp::skipLines(std::istream& in, int count) {
+    std::string line;
+    int skipped = 0;
+    while (skipped < count && std::getline(in >> std::ws, line)) {
+        skipped++;
+    }
 }
 
 std::string SiemConsoleApp::suggestion(const std::string& command, const std::string& description) {
@@ -297,6 +324,7 @@ void SiemConsoleApp::printStartup() const {
     addCommandSections(box);
     box.addRule()
         .addLine("Detalii si exemple pentru orice comanda: help <comanda>   (ex: help ip)")
+        .addLine("Surse de log-uri: " + analyzer_.numberedSourceList() + "   (numar sau nume)")
         .addLine("Ca sa incepi:     load ssh assets/sample_ssh.log, apoi scan")
         .addLine("Log-uri de test:  python3 tools/loggen/loggen.py   (detalii: help generator)")
         .addLine("Liste incarcate:  whitelist " + std::to_string(whitelist_.size()) + ", blacklist " +
@@ -365,10 +393,11 @@ void SiemConsoleApp::handleShow(std::istream& in) const {
     const LogSource& src = analyzer_.source(type);
     const int total = src.getEntryCount();
     if (total == 0) {
-        out_ << "Sursa '" << type << "' nu are inca inregistrari. Foloseste 'load " << type << " <fisier>'.\n";
+        out_ << "Sursa '" << src.getName() << "' nu are inca inregistrari. Foloseste 'load " << src.getName()
+             << " <fisier>'.\n";
         return;
     }
-    out_ << "Primele " << std::min(count, total) << " din " << total << " inregistrari " << type << ":\n";
+    out_ << "Primele " << std::min(count, total) << " din " << total << " inregistrari " << src.getName() << ":\n";
     src.printEntries(out_, count);
 }
 
@@ -379,23 +408,35 @@ void SiemConsoleApp::handleStreamIngestion(std::istream& in, const std::string& 
         printUsage(usageKey);
         return;
     }
-    LogSource& src = analyzer_.source(sourceName);
+    // la o sursa necunoscuta sarim cele N linii, altfel ar fi citite drept comenzi
+    const auto findSource = [&]() -> LogSource& {
+        try {
+            return analyzer_.source(sourceName);
+        } catch (const InvalidConfigError&) {
+            skipLines(in, count);
+            throw;
+        }
+    };
+    LogSource& src = findSource();
     const int added = src.ingestFromStream(in, count);
-    out_ << "Am citit " << lineCount(count) << " (" << sourceName << "): " << validRejected(added, count - added)
+    out_ << "Am citit " << lineCount(count) << " (" << src.getName() << "): " << validRejected(added, count - added)
          << ".\n";
     printSourceTotals(src);
 }
 
-void SiemConsoleApp::loadFromFile(const std::string& sourceType, const std::string& path) {
-    LogSource& src = analyzer_.source(sourceType);
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        throw LogFileError("nu pot deschide fisierul " + path);
+void SiemConsoleApp::handleNamedIngestion(std::istream& in) {
+    std::string sourceName;
+    if (!(in >> sourceName)) {
+        printUsage("ingest");
+        return;
     }
-    const int rejectedBefore = src.getRejectedCount();
-    const int added = src.ingestUntilEof(file);
-    const int rejected = src.getRejectedCount() - rejectedBefore;
-    out_ << "Am incarcat " << path << " (" << sourceType << "): " << validRejected(added, rejected) << ".\n";
+    handleStreamIngestion(in, sourceName, "ingest");
+}
+
+void SiemConsoleApp::loadFromFile(const std::string& sourceType, const std::string& path) {
+    const auto [added, rejected] = analyzer_.loadFile(sourceType, path);
+    const LogSource& src = analyzer_.source(sourceType);
+    out_ << "Am incarcat " << path << " (" << src.getName() << "): " << validRejected(added, rejected) << ".\n";
     if (added == 0) {
         out_ << "Formatul asteptat il vezi cu 'help logs'.\n";
         return;
@@ -682,6 +723,21 @@ void SiemConsoleApp::handleStatus() const {
     }
 }
 
+void SiemConsoleApp::handleSourceList() const {
+    ConsoleBox box;
+    box.addTitle("SURSE DE LOG-URI", "le alegi prin numar sau nume").addRule();
+    int number = 1;
+    for (const auto& src : analyzer_.getSources()) {
+        std::ostringstream line;
+        line << std::setw(2) << number++ << "  " << std::left << std::setw(kSourceNameColumn) << src->getName()
+             << std::right << std::setw(kSourceCountColumn) << src->getEntryCount()
+             << " inregistrari   exemplu: assets/sample_" << src->getName() << ".log";
+        box.addLine(line.str());
+    }
+    box.addRule().addLine("Exemple: load 3 assets/sample_dns.log   show 3 5   ingest 3 2   (formatele: help logs)");
+    out_ << box;
+}
+
 bool SiemConsoleApp::dispatch(int option, std::istream& in) {
     switch (option) {
         case 0: out_ << "La revedere.\n"; return false;
@@ -702,6 +758,8 @@ bool SiemConsoleApp::dispatch(int option, std::istream& in) {
         case 11: handleLocalScan(in); break;
         case 12: handleIpListCommand(in, whitelist_, blacklist_, "whitelist"); break;
         case 13: handleIpListCommand(in, blacklist_, whitelist_, "blacklist"); break;
+        case 14: handleNamedIngestion(in); break;
+        case 15: handleSourceList(); break;
         default: break;
     }
     return true;

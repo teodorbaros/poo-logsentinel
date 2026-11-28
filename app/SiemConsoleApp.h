@@ -19,6 +19,8 @@ private:
     static constexpr int kMinBadIpsPer24 = 3;
     static constexpr int kMinBad24sPer16 = 3;
     static constexpr int kSuggestionColumn = 40;
+    static constexpr int kSourceNameColumn = 6;
+    static constexpr int kSourceCountColumn = 5;
 
     enum class Answer { Yes, No, All, None };
 
@@ -38,6 +40,7 @@ private:
     const CommandInfo* findCommand(const std::string& token) const;
     void printUsage(const std::string& keyword) const;
     static std::string restOfLine(std::istream& in);
+    static void skipLines(std::istream& in, int count);
     static std::string suggestion(const std::string& command, const std::string& description);
     static std::string lineCount(int count);
     static std::string validRejected(int valid, int rejected);
@@ -52,6 +55,7 @@ private:
     void handleHelp(std::istream& in) const;
     void handleShow(std::istream& in) const;
     void handleStreamIngestion(std::istream& in, const std::string& sourceName, const std::string& usageKey);
+    void handleNamedIngestion(std::istream& in);
     void handleFileIngestion(std::istream& in);
     void handleLocalScan(std::istream& in);
     void handlePolicyUpdate(std::istream& in);
@@ -62,6 +66,7 @@ private:
     void handleIpInvestigation(std::istream& in) const;
     void handleAlertArchival();
     void handleStatus() const;
+    void handleSourceList() const;
     bool dispatch(int option, std::istream& in);
 
 public:

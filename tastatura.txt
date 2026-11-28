@@ -38,6 +38,15 @@ Oct 12 14 25 00 203.0.113.77 99999 TCP 1
 show ssh 3
 show fw 3
 show dns
+ingest dns 3
+Oct 12 17 00 01 10.0.0.7 intranet.example.com OK
+Oct 12 17 00 05 10.0.0.7 tipo.example NXDOMAIN
+Oct 12 17 00 09 300.0.0.7 gresit.example OK
+ingest ftp 2
+Oct 12 17 01 00 192.0.2.44 anonymous OK
+Oct 12 17 01 05 198.51.100.23 root FAIL
+ingest xyz 1
+Oct 12 17 02 00 10.0.0.7 nimic
 3
 5 4 60 0.8
 3
@@ -53,6 +62,10 @@ load fw assets/sample_fw.log
 load dns assets/sample_dns.log
 load ftp assets/sample_ftp.log
 show ftp 3
+load https assets/sample_https.log
+surse
+show 3 2
+show 5 3
 show dns 5
 load ssh assets/fisier_inexistent.log
 load xyz assets/sample_ssh.log
@@ -81,5 +94,6 @@ blacklist remove 203.0.113.17
 blacklist remove 203.0.113.0/24
 blacklist remove 198.51.100.23
 blacklist remove 10.94.211.80
+blacklist remove 192.0.2.88
 whitelist remove 172.16.0.99
 0

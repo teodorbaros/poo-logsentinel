@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 #include "LogEntry.h"
 
 class Alert {
@@ -20,6 +21,7 @@ private:
     LogEntry trigger_;
 
     static std::string severityFor(int riskScore);
+    static int severityRank(const std::string& severity);  // 0 = CRITICAL, cea mai grava
 
 public:
     static constexpr int kCorrelationScore = 10;
@@ -34,6 +36,11 @@ public:
     bool matchesIpString(const std::string& targetIp) const { return trigger_.matchesIpString(targetIp); }
     const std::string& getIpString() const { return trigger_.getIpString(); }
     std::string reason() const { return severity_ + ", " + kind_; }
+    bool isMoreSevereThan(const Alert& other) const {
+        return severityRank(severity_) < severityRank(other.severity_);
+    }
+    // coloanele: #id, gravitate, IP, tip, ora, detalii (pentru tabelele din TUI)
+    std::vector<std::string> toTableRow() const;
 
     Alert promoteToCorrelatedAlert(const Alert& secondStage) const;
     Alert escalatedToTier2() const;

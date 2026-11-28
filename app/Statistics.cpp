@@ -53,9 +53,32 @@ Statistics::Statistics(const Analyzer& analyzer) {
     if (topIps_.size() > kTopIpCount) {
         topIps_.resize(kTopIpCount);
     }
-    for (const auto& [minute, count] : minuteHist) {
-        eventsPerMinute_.push_back(count);
+
+    if (!minuteHist.empty()) {
+        activeMinutes_ = static_cast<int>(minuteHist.size());
+        for (const auto& [minute, count] : minuteHist) {
+            busiestMinute_ = std::max(busiestMinute_, count);
+        }
+        // tot intervalul, inclusiv minutele fara evenimente, impartit in cel mult kMaxActivityBars bucati egale
+        const int first = minuteHist.begin()->first;
+        const int span = minuteHist.rbegin()->first - first + 1;
+        bucketMinutes_ = (span + kMaxActivityBars - 1) / kMaxActivityBars;
+        const int buckets = (span + bucketMinutes_ - 1) / bucketMinutes_;
+        for (int b = 0; b < buckets; b++) {
+            activity_.emplace_back(clockLabel(first + b * bucketMinutes_), 0);
+        }
+        for (const auto& [minute, count] : minuteHist) {
+            activity_[static_cast<std::size_t>((minute - first) / bucketMinutes_)].second += count;
+        }
     }
+}
+
+std::string Statistics::clockLabel(int minuteOfYear) {
+    constexpr int kMinutesPerHour = 60;
+    constexpr int kHoursPerDay = 24;
+    const int hour = (minuteOfYear / kMinutesPerHour) % kHoursPerDay;
+    const int minute = minuteOfYear % kMinutesPerHour;
+    return (hour < 10 ? "0" : "") + std::to_string(hour) + ":" + (minute < 10 ? "0" : "") + std::to_string(minute);
 }
 
 std::ostream& operator<<(std::ostream& os, const Statistics& stats) {
@@ -69,9 +92,8 @@ std::ostream& operator<<(std::ostream& os, const Statistics& stats) {
     }
     os << std::fixed << std::setprecision(2) << "Medie/IP: " << stats.meanEventsPerIp_
        << ", deviatie standard: " << stats.stdDevEventsPerIp_ << "\n";
-    if (!stats.eventsPerMinute_.empty()) {
-        const int busiest = *std::max_element(stats.eventsPerMinute_.begin(), stats.eventsPerMinute_.end());
-        os << "Activitate: " << stats.eventsPerMinute_.size() << " minute cu evenimente, maximum " << busiest
+    if (stats.activeMinutes_ > 0) {
+        os << "Activitate: " << stats.activeMinutes_ << " minute cu evenimente, maximum " << stats.busiestMinute_
            << " evenimente intr-un minut\n";
     }
     if (!stats.anomalies_.empty()) {

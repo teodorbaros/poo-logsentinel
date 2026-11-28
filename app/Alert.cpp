@@ -1,6 +1,7 @@
 #include "Alert.h"
 
 #include <iomanip>
+#include <sstream>
 
 int Alert::nextId_ = 1;
 
@@ -12,6 +13,19 @@ std::string Alert::severityFor(int riskScore) {
         return "HIGH";
     }
     return "MEDIUM";
+}
+
+int Alert::severityRank(const std::string& severity) {
+    if (severity == "CRITICAL") {
+        return 0;
+    }
+    return severity == "HIGH" ? 1 : 2;
+}
+
+std::vector<std::string> Alert::toTableRow() const {
+    std::ostringstream when;
+    when << trigger_.getTimestamp();
+    return {"#" + std::to_string(id_), severity_, getIpString(), kind_, when.str(), details_};
 }
 
 Alert::Alert(const std::string& kind, const std::string& details, const LogEntry& trigger, int riskScore)

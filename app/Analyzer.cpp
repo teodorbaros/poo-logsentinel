@@ -1,6 +1,9 @@
 #include "Analyzer.h"
 
 #include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <iterator>
 #include <utility>
 #include "DnsLogSource.h"
 #include "Exceptions.h"
@@ -40,56 +43,64 @@ void swap(Analyzer& a, Analyzer& b) noexcept {
 
 void Analyzer::addSource(std::unique_ptr<LogSource> newSource) { sources_.push_back(std::move(newSource)); }
 
-LogSource& Analyzer::source(const std::string& name) {
-    for (const auto& src : sources_) {
-        if (src->getName() == name) {
-            return *src;
+std::size_t Analyzer::indexOfSource(const std::string& nameOrNumber) const {
+    constexpr std::size_t kMaxDigits = 3;
+    const bool isNumber = !nameOrNumber.empty() && nameOrNumber.size() <= kMaxDigits &&
+                          std::all_of(nameOrNumber.begin(), nameOrNumber.end(),
+                                      [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; });
+    if (isNumber) {
+        const std::size_t number = std::stoul(nameOrNumber);
+        if (number >= 1 && number <= sources_.size()) {
+            return number - 1;
         }
     }
-    throw InvalidConfigError("sursa necunoscuta: " + name);
+    const auto found = std::find_if(sources_.begin(), sources_.end(), [&nameOrNumber](const auto& src) {
+        return src->getName() == nameOrNumber;
+    });
+    if (found == sources_.end()) {
+        throw InvalidConfigError("sursa necunoscuta: " + nameOrNumber + " (disponibile: " + numberedSourceList() +
+                                 ")");
+    }
+    return static_cast<std::size_t>(found - sources_.begin());
 }
 
-const LogSource& Analyzer::source(const std::string& name) const {
-    for (const auto& src : sources_) {
-        if (src->getName() == name) {
-            return *src;
-        }
+LogSource& Analyzer::source(const std::string& nameOrNumber) { return *sources_[indexOfSource(nameOrNumber)]; }
+
+const LogSource& Analyzer::source(const std::string& nameOrNumber) const {
+    return *sources_[indexOfSource(nameOrNumber)];
+}
+
+std::pair<int, int> Analyzer::loadFile(const std::string& sourceName, const std::string& path) {
+    LogSource& target = source(sourceName);
+    std::ifstream file(path);
+    if (!file.is_open()) {
+        throw LogFileError("nu pot deschide fisierul " + path);
     }
-    throw InvalidConfigError("sursa necunoscuta: " + name);
+    const int rejectedBefore = target.getRejectedCount();
+    const int added = target.ingestUntilEof(file);
+    return {added, target.getRejectedCount() - rejectedBefore};
+}
+
+std::string Analyzer::numberedSourceList() const {
+    std::string list;
+    for (std::size_t i = 0; i < sources_.size(); i++) {
+        list += (i == 0 ? "" : ", ") + std::to_string(i + 1) + " " + sources_[i]->getName();
+    }
+    return list;
 }
 
 bool Analyzer::containsIp(const std::vector<Alert>& alerts, const std::string& ip) {
     return std::any_of(alerts.begin(), alerts.end(), [&ip](const Alert& alert) { return alert.matchesIpString(ip); });
 }
 
-int Analyzer::printMatching(std::ostream& os, const std::vector<Alert>& alerts, const std::string& ip) {
-    int count = 0;
-    for (const Alert& alert : alerts) {
-        if (alert.matchesIpString(ip)) {
-            os << alert << "\n";
-            count++;
-        }
-    }
-    return count;
-}
-
 bool Analyzer::isReported(const Alert& alert, const std::string& severity, bool hideCorrelated) const {
     return alert.hasSeverity(severity) && !(hideCorrelated && containsIp(correlatedAlerts_, alert.getIpString()));
 }
 
-void Analyzer::printSeverity(std::ostream& os, const std::vector<Alert>& alerts, const std::string& severity,
-                             bool hideCorrelated) const {
-    for (const Alert& alert : alerts) {
-        if (isReported(alert, severity, hideCorrelated)) {
-            os << alert << "\n";
-        }
-    }
-}
-
-int Analyzer::countSeverity(const std::vector<Alert>& alerts, const std::string& severity, bool hideCorrelated) const {
-    return static_cast<int>(std::count_if(alerts.begin(), alerts.end(), [&](const Alert& alert) {
-        return isReported(alert, severity, hideCorrelated);
-    }));
+void Analyzer::appendReported(std::vector<Alert>& result, const std::vector<Alert>& alerts,
+                              const std::string& severity, bool hideCorrelated) const {
+    std::copy_if(alerts.begin(), alerts.end(), std::back_inserter(result),
+                 [&](const Alert& alert) { return isReported(alert, severity, hideCorrelated); });
 }
 
 void Analyzer::addHighUniqueByIp(std::vector<Alert>& result, const std::vector<Alert>& alerts) {
@@ -152,21 +163,48 @@ int Analyzer::countDnsTunnelingSuspects() const {
     return total;
 }
 
+std::vector<Alert> Analyzer::reportedAlerts() const {
+    std::vector<Alert> result;
+    for (const char* severity : {"CRITICAL", "HIGH", "MEDIUM"}) {
+        appendReported(result, correlatedAlerts_, severity, false);
+        appendReported(result, blacklistAlerts_, severity, false);
+        appendReported(result, sourceAlerts_, severity, true);
+    }
+    return result;
+}
+
 int Analyzer::countReported(const std::string& severity) const {
-    return countSeverity(correlatedAlerts_, severity, false) + countSeverity(blacklistAlerts_, severity, false) +
-           countSeverity(sourceAlerts_, severity, true);
+    const std::vector<Alert> reported = reportedAlerts();
+    return static_cast<int>(std::count_if(reported.begin(), reported.end(),
+                                          [&severity](const Alert& alert) { return alert.hasSeverity(severity); }));
+}
+
+std::vector<Alert> Analyzer::alertsForIp(const std::string& ip) const {
+    std::vector<Alert> result;
+    for (const std::vector<Alert>* group : {&blacklistAlerts_, &correlatedAlerts_, &sourceAlerts_}) {
+        std::copy_if(group->begin(), group->end(), std::back_inserter(result),
+                     [&ip](const Alert& alert) { return alert.matchesIpString(ip); });
+    }
+    std::stable_sort(result.begin(), result.end(),
+                     [](const Alert& a, const Alert& b) { return a.isMoreSevereThan(b); });
+    return result;
 }
 
 std::vector<Alert> Analyzer::getHighRiskAlertsUniqueByIp() const {
     std::vector<Alert> result;
     addHighUniqueByIp(result, correlatedAlerts_);
     addHighUniqueByIp(result, sourceAlerts_);
+    std::stable_sort(result.begin(), result.end(),
+                     [](const Alert& a, const Alert& b) { return a.isMoreSevereThan(b); });
     return result;
 }
 
 int Analyzer::printAlertsForIp(std::ostream& os, const std::string& ip) const {
-    return printMatching(os, blacklistAlerts_, ip) + printMatching(os, correlatedAlerts_, ip) +
-           printMatching(os, sourceAlerts_, ip);
+    const std::vector<Alert> alerts = alertsForIp(ip);
+    for (const Alert& alert : alerts) {
+        os << alert << "\n";
+    }
+    return static_cast<int>(alerts.size());
 }
 
 bool Analyzer::hasAnyAlerts() const {
@@ -184,13 +222,12 @@ Alert Analyzer::getTopPriorityAlert() const {
 }
 
 std::ostream& operator<<(std::ostream& os, const Analyzer& analyzer) {
-    if (!analyzer.hasAnyAlerts()) {
+    const std::vector<Alert> alerts = analyzer.reportedAlerts();
+    if (alerts.empty()) {
         return os << "Niciun IP n-a depasit pragurile.\n";
     }
-    for (const char* severity : {"CRITICAL", "HIGH", "MEDIUM"}) {
-        analyzer.printSeverity(os, analyzer.correlatedAlerts_, severity, false);
-        analyzer.printSeverity(os, analyzer.blacklistAlerts_, severity, false);
-        analyzer.printSeverity(os, analyzer.sourceAlerts_, severity, true);
+    for (const Alert& alert : alerts) {
+        os << alert << "\n";
     }
     return os;
 }
