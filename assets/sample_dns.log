@@ -1,0 +1,17 @@
+Oct 12 16 00 12 172.18.5.116 www.example.com OK
+Oct 12 16 00 40 172.31.42.117 cdn.example.net OK
+Oct 12 16 01 05 172.18.5.116 mail.example.com OK
+Oct 12 16 05 30 10.94.211.80 update.example.com OK
+Oct 12 16 06 01 10.94.211.80 qxvbkzrtmw.example NXDOMAIN
+Oct 12 16 06 03 10.94.211.80 hjpltwqzne.example NXDOMAIN
+Oct 12 16 06 05 10.94.211.80 zrkmvqyxcb.example NXDOMAIN
+Oct 12 16 06 07 10.94.211.80 wtqnpxbzlk.example NXDOMAIN
+Oct 12 16 06 09 10.94.211.80 bvcmxzqrtp.example NXDOMAIN
+Oct 12 16 06 11 10.94.211.80 kqzvtrwxmn.example NXDOMAIN
+Oct 12 16 06 30 10.94.211.80 c2.exfil.example OK
+Oct 12 16 07 02 10.94.211.80 aGVsbG8tZXhmaWx0cmF0aW9uLWNodW5rLTAwMQ.c2.exfil.example OK
+Oct 12 16 07 05 10.94.211.80 c2VjcmV0LWRhdGEtY2h1bmstMDAyLXBhc3N3ZA.c2.exfil.example OK
+Oct 12 16 08 14 172.18.5.116 www.example.com OK
+Oct 12 16 09 50 172.31.42.117 api.example.net OK
+Oct 12 16 10 02 172.18.5.116 wwww.example.com NXDOMAIN
+Oct 12 16 11 75 172.18.5.116 www.example.com OK
