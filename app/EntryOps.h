@@ -1,11 +1,10 @@
 #pragma once
 
-#include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <iostream>
-#include <iterator>
 #include <map>
-#include <sstream>
+#include <ranges>
 #include <string>
 #include <vector>
 #include "Alert.h"
@@ -23,7 +22,8 @@ private:
     std::string text_;
 
 public:
-    RecordView(const LogEntry& trigger, const std::string& text);
+    // writeText scrie inregistrarea originala o singura data; textul rezultat se pastreaza pentru afisari
+    RecordView(const LogEntry& trigger, const std::function<void(std::ostream&)>& writeText);
 
     const LogEntry& trigger() const { return trigger_; }
 
@@ -50,16 +50,13 @@ LogEntry asTrigger(const Entry& entry) {
 
 template <class Entry>
 RecordView toRecordView(const Entry& entry) {
-    std::ostringstream text;
-    text << entry;
-    return {asTrigger(entry), text.str()};
+    return {asTrigger(entry), [&entry](std::ostream& os) { os << entry; }};
 }
 
 template <class Entry>
 std::vector<RecordView> viewsOf(const std::vector<Entry>& entries) {
-    std::vector<RecordView> views;
-    std::transform(entries.begin(), entries.end(), std::back_inserter(views), toRecordView<Entry>);
-    return views;
+    const auto views = entries | std::views::transform(toRecordView<Entry>);
+    return std::vector<RecordView>(views.begin(), views.end());
 }
 
 // variantele apelate de surse, cu lista lor de inregistrari

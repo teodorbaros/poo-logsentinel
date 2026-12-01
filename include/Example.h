@@ -7,8 +7,8 @@ class Example {
 public:
     static constexpr int limit = 100;         // the invariant: value_ is in [0, limit]
 
-    explicit Example(int initial = 0);        // throws std::invalid_argument if broken
-    void add(int delta);                      // throws, leaving the object untouched
+    explicit Example(int initial = 0);        // clamps initial into [0, limit]
+    [[nodiscard]] bool add(int delta);        // false if the value would leave [0, limit]; object untouched
     int value() const;                        // the only observer, what tests assert on
     void g() const;                           // display
 

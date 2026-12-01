@@ -1,7 +1,7 @@
 #include "Example.h"
 
+#include <algorithm>
 #include <iostream>
-#include <stdexcept>
 
 #include "internal/Detail.h"   // not visible to app/ and tests/
 
@@ -12,23 +12,20 @@ bool allowed(int value) {
 }
 } // namespace
 
-Example::Example(int initial) {
-    if (!allowed(initial)) {
-        throw std::invalid_argument("Example: initial value must be in [0, limit]");
-    }
-    value_ = initial;
-}
+// an initial value outside [0, limit] is clamped into it, so no broken object is ever handed out
+Example::Example(int initial) : value_(std::clamp(initial, 0, limit)) {}
 
 int Example::value() const {
     return value_;
 }
 
-void Example::add(int delta) {
+bool Example::add(int delta) {
     const int next = value_ + delta;
     if (!allowed(next)) {
-        throw std::invalid_argument("Example::add: the value must stay in [0, limit]");
+        return false;
     }
     value_ = next;
+    return true;
 }
 
 void Example::g() const {

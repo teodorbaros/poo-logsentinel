@@ -6,7 +6,6 @@
 // Keep the checks on in every build type.
 #undef NDEBUG
 #include <cassert>
-#include <stdexcept>
 
 #include "Example.h"      // the library under test; include/ comes from oop
 
@@ -18,36 +17,21 @@ int main() {
     Example e;
     assert(e.value() == 0);
 
-    e.add(7);
-    assert(e.value() == 7);
-    e.add(-7);
+    bool accepted = e.add(7);
+    assert(accepted && e.value() == 7);
+    accepted = e.add(-7);
+    assert(accepted && e.value() == 0);
+
+    accepted = e.add(-1);
+    assert(!accepted && "add() must refuse to go below 0");
+    assert(e.value() == 0 && "a refused call leaves the object untouched");
+
+    accepted = e.add(Example::limit + 1);
+    assert(!accepted && "add() must refuse to go above limit");
     assert(e.value() == 0);
 
-    bool threw = false;
-    try {
-        e.add(-1);
-    } catch (const std::invalid_argument&) {
-        threw = true;
-    }
-    assert(threw && "add() must refuse to go below 0");
-    assert(e.value() == 0 && "a failed call leaves the object untouched");
-
-    threw = false;
-    try {
-        e.add(Example::limit + 1);
-    } catch (const std::invalid_argument&) {
-        threw = true;
-    }
-    assert(threw && "add() must refuse to go above limit");
-
-    threw = false;
-    try {
-        Example broken{Example::limit + 1};
-        (void) broken;
-    } catch (const std::invalid_argument&) {
-        threw = true;
-    }
-    assert(threw && "the constructor must not hand out a broken object either");
+    const Example clamped{Example::limit + 1};
+    assert(clamped.value() == Example::limit && "the constructor must not hand out a broken object either");
 
     return 0;
 }

@@ -1,11 +1,17 @@
 #include "EntryOps.h"
 
 #include <set>
+#include <sstream>
 #include "Timestamp.h"
 
 namespace entry_ops {
 
-RecordView::RecordView(const LogEntry& trigger, const std::string& text) : trigger_(trigger), text_(text) {}
+RecordView::RecordView(const LogEntry& trigger, const std::function<void(std::ostream&)>& writeText)
+    : trigger_(trigger) {
+    std::ostringstream text;
+    writeText(text);
+    text_ = text.str();
+}
 
 std::ostream& operator<<(std::ostream& os, const RecordView& record) { return os << record.text_; }
 

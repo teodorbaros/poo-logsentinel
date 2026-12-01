@@ -284,4 +284,7 @@ Fiecare clasă are declarația în `.h` și implementarea în `.cpp`, în `app/`
 - [mcmarius/oop-template](https://github.com/mcmarius/oop-template): template-ul proiectului
 - `tools/loggen/loggen.py`: generator propriu de log-uri de test (Python 3, fără biblioteci externe); a generat `assets/sample_ssh.log` și `assets/sample_fw.log`; celelalte fișiere din `assets/` sunt scrise de mână
 - Formate de log: OpenSSH (`journalctl`), ufw / netfilter (`SRC=`, `DPT=`), Windows Security Event Log (4624 / 4625), Windows Firewall (`pfirewall.log`)
-- Biblioteci: FTXUI, CLI11, nlohmann/json (descărcate de CMake cu `FetchContent`)
+- Biblioteci externe (descărcate de CMake cu `FetchContent`, la versiunile fixate în `CMakeLists.txt`):
+  - [FTXUI v6.1.9](https://github.com/ArthurSonzogni/FTXUI/tree/v6.1.9): `ftxui/component/...`, `ftxui/dom/...` în `TuiApp.cpp`
+  - [CLI11 v2.7.2, `include/CLI`](https://github.com/CLIUtils/CLI11/tree/v2.7.2/include/CLI): `CLI/CLI.hpp` în `main.cpp`
+  - [nlohmann/json v3.12.0](https://github.com/nlohmann/json/tree/v3.12.0): `nlohmann/json.hpp` în `main.cpp`
