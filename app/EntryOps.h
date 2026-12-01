@@ -1,72 +1,44 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
 #include <iostream>
+#include <iterator>
 #include <map>
-#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 #include "Alert.h"
 #include "IpList.h"
 #include "LogEntry.h"
-#include "Timestamp.h"
 
-// Operatii pe lista de intrari a unei surse, identice pentru orice tip de intrare (LogEntry, FirewallEntry,
-// DnsEntry, ...). Sunt sabloane ca sa nu copiem acelasi cod in fiecare clasa derivata din LogSource.
-// Intrarea trebuie sa aiba: getAddress(), getIpString(), matchesIpString(), getTimestamp() si operator<<.
+// Operatiile identice pentru orice sursa (afisare, numarare pe IP si pe minut, blacklist) sunt scrise o singura data,
+// in EntryOps.cpp, pe RecordView: momentul si IP-ul unei inregistrari (ca LogEntry) plus textul ei deja formatat.
+// Fiecare sursa le cheama direct cu lista ei (entries_); sabloanele de mai jos doar o transforma in RecordView.
 namespace entry_ops {
 
-template <class Entry>
-int printMatchingIp(std::ostream& os, const std::vector<Entry>& entries, const std::string& targetIp) {
-    int matched = 0;
-    for (const Entry& entry : entries) {
-        if (entry.matchesIpString(targetIp)) {
-            os << "  " << entry << "\n";
-            matched++;
-        }
-    }
-    return matched;
-}
+class RecordView {
+private:
+    LogEntry trigger_;
+    std::string text_;
 
-// limit <= 0 inseamna toate intrarile
-template <class Entry>
-void printFirst(std::ostream& os, const std::vector<Entry>& entries, int limit) {
-    const std::size_t count = (limit > 0 && static_cast<std::size_t>(limit) < entries.size())
-                                  ? static_cast<std::size_t>(limit)
-                                  : entries.size();
-    for (std::size_t i = 0; i < count; i++) {
-        os << "  " << entries[i] << "\n";
-    }
-}
+public:
+    RecordView(const LogEntry& trigger, const std::string& text);
 
-template <class Entry>
-void printInterval(std::ostream& os, const std::vector<Entry>& entries) {
-    os << "  interval: " << entries.front().getTimestamp() << " - " << entries.back().getTimestamp() << "\n";
-}
+    const LogEntry& trigger() const { return trigger_; }
 
-template <class Entry>
-std::size_t distinctIpCount(const std::vector<Entry>& entries) {
-    std::set<std::string> ips;
-    for (const Entry& entry : entries) {
-        ips.insert(entry.getIpString());
-    }
-    return ips.size();
-}
+    friend std::ostream& operator<<(std::ostream& os, const RecordView& record);
+};
 
-template <class Entry>
-void countPerIp(const std::vector<Entry>& entries, std::map<std::string, int>& counts) {
-    for (const Entry& entry : entries) {
-        counts[entry.getIpString()]++;
-    }
-}
-
-template <class Entry>
-void countPerMinute(const std::vector<Entry>& entries, std::map<int, int>& histogram) {
-    constexpr int kSecondsPerMinute = 60;
-    const Timestamp yearStart("Jan", 1, 0, 0, 0);
-    for (const Entry& entry : entries) {
-        histogram[entry.getTimestamp().secondsSince(yearStart) / kSecondsPerMinute]++;
-    }
-}
+int printMatchingIp(std::ostream& os, const std::vector<RecordView>& records, const std::string& targetIp);
+void printFirst(std::ostream& os, const std::vector<RecordView>& records, int limit);  // limit <= 0: toate
+void printInterval(std::ostream& os, const std::vector<RecordView>& records);
+std::size_t distinctIpCount(const std::vector<RecordView>& records);
+void countPerIp(const std::vector<RecordView>& records, std::map<std::string, int>& counts);
+void countPerMinute(const std::vector<RecordView>& records, std::map<int, int>& histogram);
+// o singura alerta pe IP, chiar daca IP-ul apare de multe ori in sursa
+std::vector<Alert> blacklistHits(const std::vector<RecordView>& records, const IpList& blacklist,
+                                 const std::string& sourceLabel);
 
 // Alerta pastreaza un LogEntry ca declansator: intrarile SSH sunt deja LogEntry, celelalte se convertesc.
 inline const LogEntry& asTrigger(const LogEntry& entry) { return entry; }
@@ -76,19 +48,55 @@ LogEntry asTrigger(const Entry& entry) {
     return entry.toTriggerEntry();
 }
 
-// O singura alerta pe IP, chiar daca IP-ul apare de multe ori in sursa.
+template <class Entry>
+RecordView toRecordView(const Entry& entry) {
+    std::ostringstream text;
+    text << entry;
+    return {asTrigger(entry), text.str()};
+}
+
+template <class Entry>
+std::vector<RecordView> viewsOf(const std::vector<Entry>& entries) {
+    std::vector<RecordView> views;
+    std::transform(entries.begin(), entries.end(), std::back_inserter(views), toRecordView<Entry>);
+    return views;
+}
+
+// variantele apelate de surse, cu lista lor de inregistrari
+template <class Entry>
+int printMatchingIp(std::ostream& os, const std::vector<Entry>& entries, const std::string& targetIp) {
+    return printMatchingIp(os, viewsOf(entries), targetIp);
+}
+
+template <class Entry>
+void printFirst(std::ostream& os, const std::vector<Entry>& entries, int limit) {
+    printFirst(os, viewsOf(entries), limit);
+}
+
+template <class Entry>
+void printInterval(std::ostream& os, const std::vector<Entry>& entries) {
+    printInterval(os, viewsOf(entries));
+}
+
+template <class Entry>
+std::size_t distinctIpCount(const std::vector<Entry>& entries) {
+    return distinctIpCount(viewsOf(entries));
+}
+
+template <class Entry>
+void countPerIp(const std::vector<Entry>& entries, std::map<std::string, int>& counts) {
+    countPerIp(viewsOf(entries), counts);
+}
+
+template <class Entry>
+void countPerMinute(const std::vector<Entry>& entries, std::map<int, int>& histogram) {
+    countPerMinute(viewsOf(entries), histogram);
+}
+
 template <class Entry>
 std::vector<Alert> blacklistHits(const std::vector<Entry>& entries, const IpList& blacklist,
                                  const std::string& sourceLabel) {
-    std::vector<Alert> hits;
-    std::set<std::string> seen;
-    for (const Entry& entry : entries) {
-        if (blacklist.contains(entry.getAddress()) && seen.insert(entry.getIpString()).second) {
-            hits.emplace_back("IP din blacklist", "a aparut in log-urile " + sourceLabel, asTrigger(entry),
-                              Alert::kBlacklistScore);
-        }
-    }
-    return hits;
+    return blacklistHits(viewsOf(entries), blacklist, sourceLabel);
 }
 
 }  // namespace entry_ops

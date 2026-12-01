@@ -171,7 +171,7 @@ Fiecare clasă are declarația în `.h` și implementarea în `.cpp`, în `app/`
 * **`FtpLogSource`**, **`HttpsLogSource`**: derivate adăugate ulterior.
 * **`VpnLogSource`**: ultima derivată, adăugată într-un commit separat, fără să modifice restul codului.
 * **`LogEntry`**, **`FirewallEntry`**, **`DnsEntry`**, **`FtpEntry`**, **`HttpsEntry`**, **`VpnEntry`**: câte o înregistrare din fiecare tip de log.
-* **`EntryOps.h`**: șabloane de funcții pentru operațiile identice pe orice listă de înregistrări (afișare, numărare pe IP și pe minut, blacklist), ca să nu se repete codul în fiecare derivată.
+* **`EntryOps`** / **`RecordView`**: operațiile identice pe orice listă de înregistrări (afișare, numărare pe IP și pe minut, blacklist), scrise o singură dată în `EntryOps.cpp`, ca să nu se repete codul în fiecare derivată.
 
 **Detecție și analiză**
 * **`DetectionPolicy`**: pragurile de detecție; constructorul aruncă `InvalidConfigError` pentru valori imposibile.
@@ -204,16 +204,16 @@ Fiecare clasă are declarația în `.h` și implementarea în `.cpp`, în `app/`
 | afișare virtuală, interfață non-virtuală | `LogSource::print` → `doPrint`; la fel la citire: `ingestUntilEof` → `parseLine` |
 | constructorul bazei din derivate | fiecare derivată: `: LogSource(sourceName)` |
 | cc / `operator=` cu copy-and-swap | `Analyzer`; folosite în tab-ul Praguri din TUI (`preview = analyzer_`, apoi `analyzer_ = preview`) |
-| `dynamic_cast` cu sens | `Analyzer::runFullSiemAnalysis` (corelarea firewall → SSH) și `Analyzer::countDnsTunnelingSuspects` |
+| `dynamic_cast` cu sens | `Analyzer::countDnsTunnelingSuspects`: statistica există doar la sursele DNS; corelarea firewall → SSH folosește în schimb funcția virtuală `attackStage()` |
 | excepții | `Exceptions.h`; `throw` în constructorul `DetectionPolicy` și în `Analyzer::loadFile`, `try`/`catch` în `main` și în bucla de comenzi |
 | `static` | `LogSource::totalEvents_`, `Alert::nextId_` |
 | derivata nouă, commit separat | `VpnLogSource` + `VpnEntry` (doar fișiere noi și liniile de integrare) |
 
 ### Biblioteci externe
 
-* [FTXUI](https://github.com/ArthurSonzogni/FTXUI) v6.1.9: dashboard-ul din terminal (`--tui`)
-* [CLI11](https://github.com/CLIUtils/CLI11) v2.7.2: argumentele din linia de comandă
-* [nlohmann/json](https://github.com/nlohmann/json) v3.12.0: raportul `--export`
+* [FTXUI](https://github.com/ArthurSonzogni/FTXUI) v6.1.9: dashboard-ul din terminal (`--tui`); în `TuiApp.cpp`: `ftxui/component/component.hpp`, `ftxui/component/component_options.hpp`, `ftxui/component/screen_interactive.hpp`, `ftxui/dom/elements.hpp`, `ftxui/dom/table.hpp`
+* [CLI11](https://github.com/CLIUtils/CLI11) v2.7.2: argumentele din linia de comandă; în `main.cpp`: `CLI/CLI.hpp`
+* [nlohmann/json](https://github.com/nlohmann/json) v3.12.0: raportul `--export`; în `main.cpp`: `nlohmann/json.hpp`
 
 ### Planificat (Tema 3)
 

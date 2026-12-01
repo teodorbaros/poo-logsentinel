@@ -7,8 +7,6 @@
 #include <utility>
 #include "DnsLogSource.h"
 #include "Exceptions.h"
-#include "FirewallLogSource.h"
-#include "SshLogSource.h"
 
 Analyzer::Analyzer(const IpList& whitelist, const IpList& blacklist) : whitelist_(&whitelist), blacklist_(&blacklist) {}
 
@@ -49,7 +47,11 @@ std::size_t Analyzer::indexOfSource(const std::string& nameOrNumber) const {
                           std::all_of(nameOrNumber.begin(), nameOrNumber.end(),
                                       [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; });
     if (isNumber) {
-        const std::size_t number = std::stoul(nameOrNumber);
+        constexpr std::size_t kBase = 10;
+        std::size_t number = 0;
+        for (const char digit : nameOrNumber) {
+            number = number * kBase + static_cast<std::size_t>(digit - '0');
+        }
         if (number >= 1 && number <= sources_.size()) {
             return number - 1;
         }
@@ -129,16 +131,16 @@ int Analyzer::runFullSiemAnalysis() {
     sourceAlerts_.clear();
     blacklistAlerts_.clear();
 
-    std::vector<Alert> fwAlerts;
-    std::vector<Alert> sshAlerts;
+    std::vector<Alert> reconAlerts;
+    std::vector<Alert> intrusionAlerts;
 
     for (const auto& src : sources_) {
         const std::vector<Alert> detected = src->detect(policy_, *whitelist_);
-        // corelarea "port scan, apoi brute-force" are sens doar intre firewall si SSH
-        if (dynamic_cast<const FirewallLogSource*>(src.get()) != nullptr) {
-            fwAlerts.insert(fwAlerts.end(), detected.begin(), detected.end());
-        } else if (dynamic_cast<const SshLogSource*>(src.get()) != nullptr) {
-            sshAlerts.insert(sshAlerts.end(), detected.begin(), detected.end());
+        // fiecare sursa spune singura ce rol are intr-un atac in doua etape (port scan, apoi brute-force)
+        if (src->attackStage() == LogSource::AttackStage::Reconnaissance) {
+            reconAlerts.insert(reconAlerts.end(), detected.begin(), detected.end());
+        } else if (src->attackStage() == LogSource::AttackStage::Intrusion) {
+            intrusionAlerts.insert(intrusionAlerts.end(), detected.begin(), detected.end());
         }
         sourceAlerts_.insert(sourceAlerts_.end(), detected.begin(), detected.end());
 
@@ -149,7 +151,7 @@ int Analyzer::runFullSiemAnalysis() {
         }
     }
 
-    correlateMultiStageAttacks(fwAlerts, sshAlerts);
+    correlateMultiStageAttacks(reconAlerts, intrusionAlerts);
     return static_cast<int>(sourceAlerts_.size() + correlatedAlerts_.size() + blacklistAlerts_.size());
 }
 

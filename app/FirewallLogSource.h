@@ -26,4 +26,5 @@ public:
     int getEntryCount() const override { return static_cast<int>(entries_.size()); }
     void collectIpCounts(std::map<std::string, int>& counts) const override;
     void collectMinuteHistogram(std::map<int, int>& histogram) const override;
+    AttackStage attackStage() const override { return AttackStage::Reconnaissance; }
 };

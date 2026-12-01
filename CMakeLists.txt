@@ -102,6 +102,7 @@ add_executable(${MAIN_EXECUTABLE_NAME}
     app/IpTracker.cpp
     app/PortScanTracker.cpp
     app/LogSource.cpp
+    app/EntryOps.cpp
     app/SshLogSource.cpp
     app/FirewallLogSource.cpp
     app/DnsLogSource.cpp

@@ -29,6 +29,9 @@ protected:
     virtual void doPrint(std::ostream& os) const = 0;
 
 public:
+    // rolul sursei intr-un atac in doua etape: recunoastere (port scan), apoi patrundere (brute-force)
+    enum class AttackStage { None, Reconnaissance, Intrusion };
+
     virtual ~LogSource() = default;
 
     // NVI: citire (prinde MalformedLineError aruncat din parseLine)
@@ -48,6 +51,8 @@ public:
     virtual int getEntryCount() const = 0;
     virtual void collectIpCounts(std::map<std::string, int>& counts) const = 0;
     virtual void collectMinuteHistogram(std::map<int, int>& histogram) const = 0;
+    // implicit nicio etapa: doar sursele care participa la corelare o suprascriu
+    virtual AttackStage attackStage() const { return AttackStage::None; }
 
     const std::string& getName() const { return sourceName_; }
     int getRejectedCount() const { return ignoredLines_; }
